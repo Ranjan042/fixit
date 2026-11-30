@@ -5,14 +5,17 @@ const levels = [
   { label: "Strong", color: "bg-success", min: 4 },
 ];
 
+export const requirements = [
+  { id: "length", label: "At least 8 characters", test: (pw) => pw.length >= 8 },
+  { id: "uppercase", label: "Contains a capital letter", test: (pw) => /[A-Z]/.test(pw) },
+  { id: "number", label: "Contains a number", test: (pw) => /[0-9]/.test(pw) },
+  { id: "special", label: "Contains a special character", test: (pw) => /[^A-Za-z0-9]/.test(pw) },
+];
+
 export const getStrength = (password) => {
-  let score = 0;
+  
   if (!password) return 0;
-  if (password.length >= 8) score++;
-  if (/[A-Z]/.test(password)) score++;
-  if (/[0-9]/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-  return score;
+  return requirements.reduce((score,req) => (req.test(password) ? score + 1 : score) ,0)
 };
 
 const PasswordStrengthBar = ({ password }) => {
@@ -37,6 +40,30 @@ const PasswordStrengthBar = ({ password }) => {
         Password strength:{" "}
         <span className="font-medium text-text-primary">{level.label}</span>
       </p>
+
+      <ul className="mt-2 space-y-1">
+        {requirements.map((req) => {
+          const isMet = req.test(password);
+          return (
+            <li
+              key={req.id}
+              className={`flex items-center gap-2 text-xs transition-colors duration-200 ${
+                isMet
+                  ? "text-text-muted line-through opacity-75"
+                  : "text-text-primary"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isMet}
+                readOnly
+                className="h-3.5 w-3.5 rounded border-border accent-text-muted pointer-events-none"
+              />
+              <span>{req.label}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 };

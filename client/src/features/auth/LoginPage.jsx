@@ -9,6 +9,7 @@ import {
   Button,
   FormError,
   FixItLogo,
+  PasswordStrengthBar,
 } from "../../components/ui";
 import {
   loginUser,
@@ -93,12 +94,7 @@ const LoginPage = () => {
         />
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="password" className="form-label mb-0">Password</label>
-            <Link to="/forgot-password" className="text-sm text-brand-orange hover:underline font-medium">
-              Forgot Password?
-            </Link>
-          </div>
+         
           <PasswordInput
             id="password"
             placeholder="••••••••"
@@ -106,6 +102,13 @@ const LoginPage = () => {
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             error={errors.password}
           />
+          <PasswordStrengthBar password={form.password}  />
+           <div className="flex items-center justify-between mb-1.5 mt-1.5">
+            {/* <label htmlFor="password" className="form-label mb-0">Password</label> */}
+            <Link to="/forgot-password" className="text-sm text-brand-orange hover:underline font-medium">
+              Forgot Password?
+            </Link>
+          </div>
         </div>
 
         <label className="flex items-center gap-2 cursor-pointer select-none">
