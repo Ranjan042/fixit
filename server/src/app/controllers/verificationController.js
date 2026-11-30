@@ -26,7 +26,6 @@ export const sendEmailOtp = async (req, res) => {
 
         const otp = generateOTP();
 
-        console.log(otp)
 
         await OTPModel.findOneAndUpdate(
             {
@@ -64,7 +63,6 @@ export const sendEmailOtp = async (req, res) => {
             message: "OTP sent successfully"
         })
     } catch (error) {
-        devLog("Send Email OTP Error: ", error.message);
 
         return res.status(500).json({
             success: false,
