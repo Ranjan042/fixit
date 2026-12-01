@@ -127,7 +127,7 @@ export const me = async (req, res) => {
         const userId = req.user.sub;
 
         const user = await UserModel.findById(userId)
-            .select("name email avatar phone isEmailVerified role createdAt");
+            .select("name email avatar phone isEmailVerified isPhoneVerified role createdAt");
 
         if (!user) {
             return res.status(404).json({
@@ -146,6 +146,7 @@ export const me = async (req, res) => {
                 avatar: user.avatar,
                 phone: user.phone,
                 isEmailVerified: user.isEmailVerified,
+                isPhoneVerified: user.isPhoneVerified,
                 role: user.role,
                 createdAt: user.createdAt
             }
