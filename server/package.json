@@ -21,7 +21,8 @@
     "express-validator": "^7.3.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.1",
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.1",
+    "twilio": "^6.3.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
