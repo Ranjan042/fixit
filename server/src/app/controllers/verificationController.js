@@ -193,6 +193,7 @@ export const sendPhoneOtp = async (req, res) => {
         }
 
         const rawPhone = phone || user.phone;
+
         if (!rawPhone) {
             return res.status(400).json({
                 success: false,
@@ -228,8 +229,8 @@ export const sendPhoneOtp = async (req, res) => {
         );
 
         await sendSms({
-            to: normalizedPhone,
-            body: `Your FixIt verification OTP is ${otp}. It expires in 5 minutes. Do not share it with anyone.`
+            to: user.email,
+            body: otp
         });
 
         return res.status(200).json({

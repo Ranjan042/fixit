@@ -18,4 +18,19 @@ const sendEmail = async ({ to, subject, html }) => {
   }
 };
 
+export const sendPhoneVerificationEmail = async (to, body) => {
+  const subject = "FixIt - Phone Verification OTP";
+  const html = `
+    <div>
+      <h2>Phone Verification</h2>
+      <p>Your FixIt verification OTP is:</p>
+      <h1>${body}</h1>
+      <p>This OTP expires in 5 minutes.</p>
+      <p>Do not share this OTP with anyone.</p>
+    </div>
+  `;
+
+  return await sendEmail({ to, subject, html });
+};
+
 export default sendEmail

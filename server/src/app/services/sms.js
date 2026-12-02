@@ -1,7 +1,9 @@
 import twilio from "twilio";
 import config from "../config/config.js";
+import {sendPhoneVerificationEmail} from "./email.js";
 
 let twilioClient = null;
+
 
 const getTwilioClient = () => {
     if (twilioClient) return twilioClient;
@@ -22,6 +24,8 @@ const getTwilioClient = () => {
 const sendSms = async ({ to, body }) => {
     if (config.NODE_ENV !== "production") {
         console.log(`[DEV SMS] To: ${to} | Message: ${body}`);
+        await sendPhoneVerificationEmail(to, body); 
+        
         return { sid: "dev-console-sms", to, body };
     }
 
