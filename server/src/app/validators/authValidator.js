@@ -33,6 +33,15 @@ export const validateRegister = [
         .isEmail().withMessage('Invalid email format')
         .normalizeEmail(),
 
+    body('phone')
+    .trim()
+    .notEmpty().withMessage('Phone number is required').bail()
+    .matches(/^(\+91)?[6-9]\d{9}$/)
+    .withMessage('Invalid Indian mobile number')
+    .customSanitizer(value =>
+        value.startsWith('+91') ? value : `+91${value}`
+    ),
+
     body('password')
         .notEmpty().withMessage('Password is required').bail()
         .isLength({ min: 8, max: 64 }).withMessage('Password must be between 8 and 64 characters long'),
