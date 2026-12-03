@@ -12,7 +12,6 @@ const userSchema = new mongoose.Schema(
             required: true,
             trim: true,
             lowercase: true,
-            unique: true,
         },
         phone: {
             type: String,
@@ -48,6 +47,28 @@ const userSchema = new mongoose.Schema(
     },
     {
         timestamps: true,
+    }
+);
+
+userSchema.index(
+    { email: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            isEmailVerified: true,
+            email: { $type: "string" }
+        }
+    }
+);
+
+userSchema.index(
+    { phone: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            isPhoneVerified: true,
+            phone: { $type: "string" }
+        }
     }
 );
 

@@ -8,15 +8,25 @@ import mongoose from "mongoose";
 
 export const register = async (req, res) => {
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password, role, phone } =
+            matchedData(req, { locations: ["body"] });
 
-        const existingUser = await UserModel.findOne({ email });
+        const existingEmail = await UserModel.findOne({ email, isEmailVerified: true });
 
-        if (existingUser) {
+        if (existingEmail) {
             return res.status(409).json({
                 success: false,
-                message: "User already exists"
-            })
+                message: "Email is already registered"
+            });
+        }
+
+        const existingPhone = await UserModel.findOne({ phone, isPhoneVerified: true });
+
+        if (existingPhone) {
+            return res.status(409).json({
+                success: false,
+                message: "Phone number is already registered"
+            });
         }
 
         const hashedPassword = await bcrypt.hash(password, 12);
@@ -24,8 +34,11 @@ export const register = async (req, res) => {
         const user = await UserModel.create({
             name,
             email,
+            phone,
             role,
-            password: hashedPassword
+            password: hashedPassword,
+            isEmailVerified: user?.isEmailVerified,
+            isPhoneVerified: user?.isPhoneVerified
         })
 
         return res.status(201).json({
@@ -41,6 +54,14 @@ export const register = async (req, res) => {
 
     } catch (error) {
         devLog("Register error: ", error.message)
+
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "Email or phone number is already registered"
+            });
+        }
+
         return res.status(500).json({
             success: false,
             message: "Internal server error"
@@ -218,7 +239,7 @@ export const refreshToken = async (req, res) => {
                     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
                 }
             },
-            {returnDocument: "after"}
+            { returnDocument: "after" }
         );
 
         if (!updatedSession) {
@@ -255,7 +276,7 @@ export const logout = async (req, res) => {
         const incomingRefreshToken = req.cookies?.refreshToken;
 
         if (incomingRefreshToken) {
-            
+
             const result = verifyRefreshToken(incomingRefreshToken);
 
             if (result.success) {

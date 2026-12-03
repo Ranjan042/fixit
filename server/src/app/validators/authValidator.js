@@ -23,9 +23,12 @@ export const validateLogin = [
 
 export const validateRegister = [
     body('name')
+        .trim()
         .notEmpty().withMessage('Name is required').bail()
-        .matches(/^[a-zA-Z\s]+$/).withMessage('Name must contain only letters and spaces').bail()
-        .isLength({ min: 2 }).withMessage('Name must be at least 2 characters long'),
+        .isLength({ min: 2, max: 50 })
+        .withMessage('Name must be between 2 and 50 characters').bail()
+        .matches(/^[a-zA-Z\s]+$/)
+        .withMessage('Name must contain only letters and spaces'),
 
     body('email')
         .trim()
@@ -34,13 +37,13 @@ export const validateRegister = [
         .normalizeEmail(),
 
     body('phone')
-    .trim()
-    .notEmpty().withMessage('Phone number is required').bail()
-    .matches(/^(\+91)?[6-9]\d{9}$/)
-    .withMessage('Invalid Indian mobile number')
-    .customSanitizer(value =>
-        value.startsWith('+91') ? value : `+91${value}`
-    ),
+        .trim()
+        .notEmpty().withMessage('Phone number is required').bail()
+        .matches(/^(\+91)?[6-9]\d{9}$/)
+        .withMessage('Invalid Indian mobile number')
+        .customSanitizer(value =>
+            value.startsWith('+91') ? value : `+91${value}`
+        ),
 
     body('password')
         .notEmpty().withMessage('Password is required').bail()
@@ -48,7 +51,7 @@ export const validateRegister = [
 
     body('role')
         .optional()
-        .isIn(['customer', 'provider', 'admin']).withMessage('Invalid role'),
+        .isIn(['customer', 'provider']).withMessage('Invalid role'),
     validate
 
 ]
