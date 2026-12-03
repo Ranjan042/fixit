@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs"
 import UserModel from "../models/userModel.js";
 import sessionModel from "../models/sessionModel.js";
-import config from "../config/config.js";
+import config from "../config/config.js"
+import { matchedData } from "express-validator";
 import { generateAccessToken, generateRefreshToken, hashToken, verifyRefreshToken } from "../utils/tokenUtils.js";
 import { devLog } from "../loger/devloger.js";
 import mongoose from "mongoose";
@@ -37,8 +38,6 @@ export const register = async (req, res) => {
             phone,
             role,
             password: hashedPassword,
-            isEmailVerified: user?.isEmailVerified,
-            isPhoneVerified: user?.isPhoneVerified
         })
 
         return res.status(201).json({
@@ -65,7 +64,6 @@ export const register = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Internal server error"
-
         });
     }
 }
