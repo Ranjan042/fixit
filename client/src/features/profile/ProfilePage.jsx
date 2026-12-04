@@ -25,7 +25,21 @@ import {
   selectUser,
   sendEmailOtp,
   verifyEmailOtp,
+  sendPhoneOtp,
+  verifyPhoneOtp,
 } from "../auth/authSlice";
+
+const splitPhone = (phone = "") => {
+  const trimmed = String(phone || "").trim();
+  const match = trimmed.match(/^(\+\d{1,3})\s*(\d{10})$/);
+  if (match) return { countryCode: match[1], number: match[2] };
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return { countryCode: "+91", number: digits.slice(2) };
+  }
+  return { countryCode: "+91", number: digits.slice(-10) };
+};
 
 const useCountdown = (initial = 60) => {
   const [count, setCount] = useState(0);
@@ -51,10 +65,22 @@ const ProfilePage = () => {
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [count, resetCount] = useCountdown(60);
 
+  // Inline phone OTP state
+  const parsedUserPhone = splitPhone(user?.phone);
+  const [countryCode, setCountryCode] = useState(parsedUserPhone.countryCode);
+  const [phoneInput, setPhoneInput] = useState(parsedUserPhone.number);
+  const [showPhoneOtp, setShowPhoneOtp] = useState(false);
+  const [phoneOtp, setPhoneOtp] = useState(Array(6).fill(""));
+  const [phoneOtpError, setPhoneOtpError] = useState("");
+  const [phoneOtpInfo, setPhoneOtpInfo] = useState("");
+  const [sendingPhoneOtp, setSendingPhoneOtp] = useState(false);
+  const [verifyingPhoneOtp, setVerifyingPhoneOtp] = useState(false);
+  const [phoneCount, resetPhoneCount] = useCountdown(60);
+
   // Personal information form state
   const [form, setForm] = useState({
     name: user?.name || "",
-    phone: user?.phone || "",
+    phone: parsedUserPhone.number,
     address: "",
     city: "",
     pincode: "",
@@ -64,10 +90,13 @@ const ProfilePage = () => {
 
   useEffect(() => {
     if (user) {
+      const parsed = splitPhone(user.phone);
+      setCountryCode(parsed.countryCode);
+      setPhoneInput((prev) => prev || parsed.number);
       setForm((prev) => ({
         ...prev,
         name: prev.name || user.name || "",
-        phone: prev.phone || user.phone || "",
+        phone: prev.phone || parsed.number,
       }));
     }
   }, [user]);
@@ -120,9 +149,60 @@ const ProfilePage = () => {
     }
   };
 
+  const handleSendPhoneOtp = async () => {
+    const localDigits = (phoneInput || parsedUserPhone.number || "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(localDigits)) {
+      setPhoneOtpError("Please enter a valid 10-digit phone number");
+      return;
+    }
+
+    const targetPhone = `${countryCode}${localDigits}`;
+
+    setPhoneOtpError("");
+    setPhoneOtpInfo("");
+    setSendingPhoneOtp(true);
+    const result = await dispatch(sendPhoneOtp(targetPhone));
+    setSendingPhoneOtp(false);
+
+    if (sendPhoneOtp.fulfilled.match(result)) {
+      setShowPhoneOtp(true);
+      setPhoneOtpInfo("A 6-digit verification code has been sent to your phone.");
+      resetPhoneCount();
+    } else {
+      setPhoneOtpError(result.payload?.message || "Failed to send phone verification OTP");
+    }
+  };
+
+  const handleVerifyPhoneOtp = async (e) => {
+    e.preventDefault();
+    const code = phoneOtp.join("");
+    if (code.length < 6) {
+      setPhoneOtpError("Please enter the full 6-digit code");
+      return;
+    }
+
+    setPhoneOtpError("");
+    setPhoneOtpInfo("");
+    setVerifyingPhoneOtp(true);
+    const result = await dispatch(verifyPhoneOtp(code));
+    setVerifyingPhoneOtp(false);
+
+    if (verifyPhoneOtp.fulfilled.match(result)) {
+      setShowPhoneOtp(false);
+      setPhoneOtp(Array(6).fill(""));
+      setPhoneOtpInfo("Phone verified successfully!");
+    } else {
+      const msg = result.payload?.message || "Invalid OTP";
+      setPhoneOtpError(msg);
+      if (msg.toLowerCase().includes("expired") || msg.toLowerCase().includes("maximum")) {
+        setPhoneOtp(Array(6).fill(""));
+      }
+    }
+  };
+
   const handleProfileSave = (e) => {
     e.preventDefault();
-    if (!user?.isEmailVerified) return;
+    if (!isFullyVerified) return;
 
     const errs = {};
     if (!form.name.trim()) errs.name = "Full name is required";
@@ -140,6 +220,8 @@ const ProfilePage = () => {
   };
 
   const isEmailVerified = Boolean(user?.isEmailVerified);
+  const isPhoneVerified = Boolean(user?.isPhoneVerified);
+  const isFullyVerified = isEmailVerified && isPhoneVerified;
 
   return (
     <div className="min-h-screen bg-background">
@@ -184,7 +266,16 @@ const ProfilePage = () => {
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    <Clock size={12} /> Email Verification Pending
+                    <Clock size={12} /> Email Pending
+                  </span>
+                )}
+                {isPhoneVerified ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full bg-green-50 text-success border border-green-200">
+                    <CheckCircle2 size={12} /> Phone Verified
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                    <Clock size={12} /> Phone Pending
                   </span>
                 )}
               </div>
@@ -295,24 +386,109 @@ const ProfilePage = () => {
             {/* Phone Verification Field */}
             <div className="p-4 rounded-xl border border-border bg-slate-50/60">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-1">
                   <div className="w-10 h-10 rounded-full bg-brand-navy-light flex items-center justify-center text-brand-navy shrink-0">
                     <Phone size={18} />
                   </div>
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-text-muted uppercase tracking-wide">
                       Phone Number
                     </p>
-                    <p className="text-sm font-semibold text-text-primary">
-                      {user?.phone ? `+91 ${user.phone}` : "Not added yet"}
-                    </p>
+                    {isPhoneVerified ? (
+                      <p className="text-sm font-semibold text-text-primary">
+                        {countryCode} {parsedUserPhone.number}
+                      </p>
+                    ) : (
+                      <div className="flex items-center gap-2 mt-1 max-w-xs">
+                        <span className="text-xs font-medium text-text-muted bg-white border border-border rounded-lg px-2.5 py-1.5 whitespace-nowrap">
+                          🇮🇳 {countryCode}
+                        </span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          placeholder="10-digit mobile number"
+                          value={phoneInput}
+                          onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                          className="input-field h-9 text-sm py-1"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 text-text-muted border border-border self-start sm:self-center">
-                  <Clock size={14} /> Coming Soon
-                </span>
+                {isPhoneVerified ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-green-50 text-success border border-green-200 self-start sm:self-center">
+                    <CheckCircle2 size={14} /> Verified
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="navy"
+                    onClick={handleSendPhoneOtp}
+                    loading={sendingPhoneOtp}
+                    className="sm:w-auto px-5 h-10 text-sm"
+                  >
+                    {showPhoneOtp ? "Resend OTP" : "Verify Phone"}
+                  </Button>
+                )}
               </div>
+
+              {phoneOtpInfo && !phoneOtpError && (
+                <p className="text-xs text-success mt-3 font-medium">✓ {phoneOtpInfo}</p>
+              )}
+              {phoneOtpError && !showPhoneOtp && (
+                <div className="mt-3">
+                  <FormError message={phoneOtpError} />
+                </div>
+              )}
+
+              {/* Inline Phone OTP Entry */}
+              {!isPhoneVerified && showPhoneOtp && (
+                <form
+                  onSubmit={handleVerifyPhoneOtp}
+                  className="mt-4 pt-4 border-t border-border flex flex-col items-center gap-4 animate-fade-in"
+                >
+                  <p className="text-xs text-text-muted">
+                    Enter the 6-digit OTP sent to{" "}
+                    <strong className="text-text-primary">{phoneInput || user?.phone}</strong>
+                  </p>
+
+                  <OtpInput value={phoneOtp} onChange={setPhoneOtp} />
+
+                  {phoneOtpError && <FormError message={phoneOtpError} />}
+
+                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-xs">
+                    <Button
+                      type="submit"
+                      variant="navy"
+                      loading={verifyingPhoneOtp}
+                      className="h-10 text-sm"
+                    >
+                      Confirm OTP
+                    </Button>
+                  </div>
+
+                  <div className="text-xs text-text-muted">
+                    {phoneCount > 0 ? (
+                      <span>
+                        Resend OTP in{" "}
+                        <strong className="text-text-primary">
+                          0:{phoneCount.toString().padStart(2, "0")}
+                        </strong>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={sendingPhoneOtp}
+                        onClick={handleSendPhoneOtp}
+                        className="text-brand-orange font-semibold hover:underline disabled:opacity-50"
+                      >
+                        {sendingPhoneOtp ? "Sending..." : "Resend OTP"}
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         </section>
@@ -326,9 +502,9 @@ const ProfilePage = () => {
                 Personal Information
               </h2>
             </div>
-            {!isEmailVerified && (
+            {!isFullyVerified && (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
-                <Lock size={12} /> Verify email to unlock
+                <Lock size={12} /> Verify email &amp; phone to unlock
               </span>
             )}
           </div>
@@ -353,7 +529,7 @@ const ProfilePage = () => {
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 icon={User}
                 error={profileErrors.name}
-                disabled={!isEmailVerified}
+                disabled={!isFullyVerified}
               />
 
               <InputField
@@ -366,7 +542,7 @@ const ProfilePage = () => {
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                 icon={Phone}
                 error={profileErrors.phone}
-                disabled={!isEmailVerified}
+                disabled={!isFullyVerified}
               />
             </div>
 
@@ -377,7 +553,7 @@ const ProfilePage = () => {
               value={form.address}
               onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               icon={MapPin}
-              disabled={!isEmailVerified}
+              disabled={!isFullyVerified}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -387,7 +563,7 @@ const ProfilePage = () => {
                 placeholder="Your city"
                 value={form.city}
                 onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-                disabled={!isEmailVerified}
+                disabled={!isFullyVerified}
               />
 
               <InputField
@@ -398,17 +574,17 @@ const ProfilePage = () => {
                 value={form.pincode}
                 onChange={(e) => setForm((f) => ({ ...f, pincode: e.target.value }))}
                 error={profileErrors.pincode}
-                disabled={!isEmailVerified}
+                disabled={!isFullyVerified}
               />
             </div>
 
             <div className="pt-2">
               <Button
                 type="submit"
-                disabled={!isEmailVerified}
-                className={!isEmailVerified ? "opacity-50 cursor-not-allowed" : ""}
+                disabled={!isFullyVerified}
+                className={!isFullyVerified ? "opacity-50 cursor-not-allowed" : ""}
               >
-                {isEmailVerified ? "Complete Profile" : "Verify Email Above to Complete Profile"}
+                {isFullyVerified ? "Complete Profile" : "Verify Email & Phone Above to Complete Profile"}
               </Button>
             </div>
           </form>

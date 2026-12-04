@@ -59,6 +59,30 @@ export const verifyEmailOtp = createAsyncThunk(
   }
 );
 
+export const sendPhoneOtp = createAsyncThunk(
+  "auth/sendPhoneOtp",
+  async (phone, { rejectWithValue }) => {
+    try {
+      const res = await authAPI.sendPhoneOtp(phone);
+      return res.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data || { message: "Failed to send phone verification OTP" });
+    }
+  }
+);
+
+export const verifyPhoneOtp = createAsyncThunk(
+  "auth/verifyPhoneOtp",
+  async (otp, { rejectWithValue }) => {
+    try {
+      const res = await authAPI.verifyPhoneOtp(otp);
+      return res.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data || { message: "Failed to verify phone OTP" });
+    }
+  }
+);
+
 export const fetchMe = createAsyncThunk(
   "auth/me",
   async (_, { rejectWithValue }) => {
@@ -227,6 +251,16 @@ const authSlice = createSlice({
     builder.addCase(verifyEmailOtp.fulfilled, (state) => {
       if (state.user) {
         state.user.isEmailVerified = true;
+      }
+    });
+
+    // ── Verify Phone OTP ──────────────────────────────────────────────────────
+    builder.addCase(verifyPhoneOtp.fulfilled, (state, action) => {
+      if (state.user) {
+        state.user.isPhoneVerified = true;
+        if (action.payload?.phone) {
+          state.user.phone = action.payload.phone;
+        }
       }
     });
   },

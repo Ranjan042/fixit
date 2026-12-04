@@ -8,6 +8,9 @@ const authAPI = {
   logout: () => axiosInstance.post("/auth/logout"),
   sendEmailOtp: () => axiosInstance.post("/verification/email/send-otp"),
   verifyEmailOtp: (otp) => axiosInstance.post("/verification/email/verify-otp", { otp }),
+  sendPhoneOtp: (phone) =>
+    axiosInstance.post("/verification/phone/send-otp", phone ? { phone } : {}),
+  verifyPhoneOtp: (otp) => axiosInstance.post("/verification/phone/verify-otp", { otp }),
 };
 
 export default authAPI;

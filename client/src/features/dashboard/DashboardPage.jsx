@@ -14,6 +14,8 @@ const DashboardPage = () => {
     navigate("/login");
   };
 
+  const isFullyVerified = Boolean(user?.isEmailVerified && user?.isPhoneVerified);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Nav */}
@@ -34,13 +36,13 @@ const DashboardPage = () => {
 
       {/* Content */}
       <main className="max-w-4xl mx-auto px-4 py-10">
-        {!user?.isEmailVerified && (
+        {!isFullyVerified && (
           <div
             onClick={() => navigate("/profile")}
             className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 cursor-pointer hover:bg-amber-100/70 transition-colors"
           >
             <div className="text-sm text-amber-900">
-              <strong>Verify your email</strong> to complete your profile and unlock all features.
+              <strong>Verify your email &amp; phone</strong> to complete your profile and unlock all features.
             </div>
             <span className="text-xs font-semibold text-brand-orange whitespace-nowrap flex items-center gap-1">
               Verify Now <ChevronRight size={14} />
@@ -63,13 +65,13 @@ const DashboardPage = () => {
                 <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-brand-orange-light text-brand-orange capitalize">
                   {user?.role || "customer"}
                 </span>
-                {user?.isEmailVerified ? (
+                {isFullyVerified ? (
                   <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-green-50 text-success border border-green-200">
                     <CheckCircle2 size={12} /> Verified
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    <Clock size={12} /> Email Unverified
+                    <Clock size={12} /> Verification Pending
                   </span>
                 )}
               </div>
