@@ -27,6 +27,6 @@ const customerProfileSchema = new mongoose.Schema(
     }
 );
 
-const CustomerProfile = mongoose.model("CustomerProfile", customerProfileSchema);
+const CustomerProfileModel = mongoose.model("CustomerProfile", customerProfileSchema);
 
-export default CustomerProfile;
+export default CustomerProfileModel;

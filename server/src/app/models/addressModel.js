@@ -61,3 +61,5 @@ const addressSchema = new mongoose.Schema(
 addressSchema.index({ location: '2dsphere' });
 
 const AddressModel = mongoose.model("Address", addressSchema);
+
+export default AddressModel;
