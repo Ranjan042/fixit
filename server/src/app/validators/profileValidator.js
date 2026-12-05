@@ -18,7 +18,7 @@ function validate(req, res, next) {
     next();
 }
 
-const validateCustomerProfileCompletion = [
+export const validateCustomerProfileCompletion = [
     body("label")
         .trim()
         .notEmpty().withMessage("Label is required")
@@ -99,4 +99,4 @@ const validateCustomerProfileCompletion = [
     validate,
 ];
 
-export { validateCustomerProfileCompletion };
+
