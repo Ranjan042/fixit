@@ -6,6 +6,14 @@ The platform aims to make finding and booking reliable local services simple, co
 
 > **Project Status: Under Development** 🚧
 
+> **⚠️ Development Notice**
+>
+> The current frontend implementation is intended only for testing and verifying client-server communication, API integration, and basic application workflows.
+>
+> It is not the final UI/UX implementation. The actual frontend development, including production-ready UI design, responsiveness, user experience, and complete feature integration, is still pending.
+>
+> The existing frontend should be considered a temporary testing interface and will be redesigned and improved in future development phases.
+
 ## ✨ Key Features
 
 - **User Authentication:** Registration and login with secure authentication.
