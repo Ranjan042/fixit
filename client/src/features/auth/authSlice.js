@@ -83,6 +83,18 @@ export const verifyPhoneOtp = createAsyncThunk(
   }
 );
 
+export const createCustomerProfile = createAsyncThunk(
+  "auth/createCustomerProfile",
+  async (profileData, { rejectWithValue }) => {
+    try {
+      const res = await authAPI.createCustomerProfile(profileData);
+      return res.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data || { message: "Failed to create customer profile" });
+    }
+  }
+);
+
 export const fetchMe = createAsyncThunk(
   "auth/me",
   async (_, { rejectWithValue }) => {

@@ -5,13 +5,15 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Crosshair,
+  Home,
+  Image as ImageIcon,
   Lock,
   LogOut,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
-  User,
 } from "lucide-react";
 import {
   Button,
@@ -27,6 +29,7 @@ import {
   verifyEmailOtp,
   sendPhoneOtp,
   verifyPhoneOtp,
+  createCustomerProfile,
 } from "../auth/authSlice";
 
 const splitPhone = (phone = "") => {
@@ -77,27 +80,31 @@ const ProfilePage = () => {
   const [verifyingPhoneOtp, setVerifyingPhoneOtp] = useState(false);
   const [phoneCount, resetPhoneCount] = useCountdown(60);
 
-  // Personal information form state
+  // Customer profile completion form state
   const [form, setForm] = useState({
-    name: user?.name || "",
-    phone: parsedUserPhone.number,
-    address: "",
+    label: "Home",
+    houseNumber: "",
+    street: "",
+    landmark: "",
     city: "",
-    pincode: "",
+    state: "",
+    pinCode: "",
+    longitude: "",
+    latitude: "",
+    profilePicture: "",
+    isDefault: true,
   });
   const [profileErrors, setProfileErrors] = useState({});
+  const [profileApiError, setProfileApiError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   useEffect(() => {
     if (user) {
       const parsed = splitPhone(user.phone);
       setCountryCode(parsed.countryCode);
       setPhoneInput((prev) => prev || parsed.number);
-      setForm((prev) => ({
-        ...prev,
-        name: prev.name || user.name || "",
-        phone: prev.phone || parsed.number,
-      }));
     }
   }, [user]);
 
@@ -200,23 +207,109 @@ const ProfilePage = () => {
     }
   };
 
-  const handleProfileSave = (e) => {
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setProfileApiError("Geolocation is not supported by your browser.");
+      return;
+    }
+    setProfileApiError("");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setForm((f) => ({
+          ...f,
+          longitude: Number(position.coords.longitude.toFixed(6)).toString(),
+          latitude: Number(position.coords.latitude.toFixed(6)).toString(),
+        }));
+        setProfileErrors((e) => ({ ...e, location: undefined }));
+        setLocating(false);
+      },
+      (err) => {
+        setProfileApiError(err.message || "Unable to fetch your current location.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleProfileSave = async (e) => {
     e.preventDefault();
     if (!isFullyVerified) return;
 
     const errs = {};
-    if (!form.name.trim()) errs.name = "Full name is required";
-    if (form.phone && !/^\d{10}$/.test(form.phone)) errs.phone = "Enter a valid 10-digit phone number";
-    if (form.pincode && !/^\d{6}$/.test(form.pincode)) errs.pincode = "Enter a valid 6-digit pincode";
+    if (!["Home", "Work", "Other"].includes(form.label)) errs.label = "Select Home, Work, or Other";
+    if (!form.houseNumber.trim()) errs.houseNumber = "House number is required";
+    if (!form.street.trim()) errs.street = "Street is required";
+    if (!form.city.trim()) errs.city = "City is required";
+    if (!form.state.trim()) errs.state = "State is required";
+    if (!/^\d{6}$/.test(form.pinCode.trim())) errs.pinCode = "Pin code must be a 6-digit number";
+
+    if (form.profilePicture.trim()) {
+      try {
+        new URL(form.profilePicture.trim());
+      } catch {
+        errs.profilePicture = "Profile picture must be a valid URL";
+      }
+    }
+
+    const hasLon = form.longitude.trim() !== "";
+    const hasLat = form.latitude.trim() !== "";
+    if (hasLon !== hasLat) {
+      errs.location = "Provide both longitude and latitude";
+    } else if (hasLon && hasLat) {
+      const lon = Number(form.longitude);
+      const lat = Number(form.latitude);
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+        errs.location = "Invalid longitude or latitude";
+      }
+    }
 
     if (Object.keys(errs).length) {
       setProfileErrors(errs);
+      setProfileApiError("");
       setProfileSuccess("");
       return;
     }
 
+    const payload = {
+      label: form.label,
+      houseNumber: form.houseNumber.trim(),
+      street: form.street.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      pinCode: form.pinCode.trim(),
+      isDefault: Boolean(form.isDefault),
+    };
+
+    if (form.landmark.trim()) payload.landmark = form.landmark.trim();
+    if (form.profilePicture.trim()) payload.profilePicture = form.profilePicture.trim();
+    if (hasLon && hasLat) {
+      payload.location = {
+        coordinates: [Number(form.longitude), Number(form.latitude)],
+      };
+    }
+
     setProfileErrors({});
-    setProfileSuccess("Profile details saved! (Ready to sync once profile API is connected.)");
+    setProfileApiError("");
+    setProfileSuccess("");
+    setSavingProfile(true);
+
+    const result = await dispatch(createCustomerProfile(payload));
+    setSavingProfile(false);
+
+    if (createCustomerProfile.fulfilled.match(result)) {
+      setProfileSuccess(result.payload?.message || "Customer profile created successfully!");
+    } else {
+      const backendErrors = result.payload?.errors;
+      if (Array.isArray(backendErrors) && backendErrors.length) {
+        const mapped = {};
+        backendErrors.forEach((err) => {
+          if (err.field) mapped[err.field] = err.message;
+        });
+        setProfileErrors(mapped);
+      }
+      setProfileApiError(result.payload?.message || "Failed to create customer profile");
+    }
   };
 
   const isEmailVerified = Boolean(user?.isEmailVerified);
@@ -493,13 +586,13 @@ const ProfilePage = () => {
           </div>
         </section>
 
-        {/* Section 2: Personal Information (Complete Profile) */}
+        {/* Section 2: Customer Profile Completion */}
         <section className="auth-card">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div className="flex items-center gap-2">
-              <User size={20} className="text-brand-orange" />
+              <Home size={20} className="text-brand-orange" />
               <h2 className="font-heading font-bold text-lg text-text-primary">
-                Personal Information
+                Complete Customer Profile
               </h2>
             </div>
             {!isFullyVerified && (
@@ -509,7 +602,7 @@ const ProfilePage = () => {
             )}
           </div>
           <p className="text-text-muted text-sm mb-5">
-            Complete your personal details so FixIt professionals can reach you easily.
+            Add your primary service address and profile details to complete your customer account.
           </p>
 
           <form onSubmit={handleProfileSave} className="flex flex-col gap-4" noValidate>
@@ -519,68 +612,164 @@ const ProfilePage = () => {
                 <span>{profileSuccess}</span>
               </div>
             )}
+            <FormError message={profileApiError} />
+
+            {/* Address Label */}
+            <div className="flex flex-col gap-1.5">
+              <label className="form-label">Address Label</label>
+              <div className="flex gap-2">
+                {["Home", "Work", "Other"].map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    disabled={!isFullyVerified}
+                    onClick={() => setForm((f) => ({ ...f, label: option }))}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                      form.label === option
+                        ? "bg-brand-orange text-white border-brand-orange"
+                        : "bg-white text-text-muted border-border hover:border-brand-orange"
+                    } ${!isFullyVerified ? "opacity-50 cursor-not-allowed" : ""}`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+              {profileErrors.label && <p className="text-xs text-error">⚠ {profileErrors.label}</p>}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <InputField
-                label="Full Name"
-                id="profile-name"
-                placeholder="Enter your full name"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                icon={User}
-                error={profileErrors.name}
+                label="House / Flat Number"
+                id="profile-house-number"
+                placeholder="e.g. House No. 123"
+                value={form.houseNumber}
+                onChange={(e) => setForm((f) => ({ ...f, houseNumber: e.target.value }))}
+                icon={Home}
+                error={profileErrors.houseNumber}
                 disabled={!isFullyVerified}
               />
 
               <InputField
-                label="Phone Number"
-                id="profile-phone"
-                type="tel"
-                maxLength={10}
-                placeholder="10-digit mobile number"
-                value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                icon={Phone}
-                error={profileErrors.phone}
+                label="Street"
+                id="profile-street"
+                placeholder="e.g. Main Road"
+                value={form.street}
+                onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))}
+                icon={MapPin}
+                error={profileErrors.street}
                 disabled={!isFullyVerified}
               />
             </div>
 
             <InputField
-              label="Street Address"
-              id="profile-address"
-              placeholder="House/flat no, street, landmark"
-              value={form.address}
-              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-              icon={MapPin}
+              label="Landmark (Optional)"
+              id="profile-landmark"
+              placeholder="e.g. Near Bus Stand"
+              value={form.landmark}
+              onChange={(e) => setForm((f) => ({ ...f, landmark: e.target.value }))}
+              error={profileErrors.landmark}
               disabled={!isFullyVerified}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <InputField
                 label="City"
                 id="profile-city"
-                placeholder="Your city"
+                placeholder="e.g. Daltonganj"
                 value={form.city}
                 onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+                error={profileErrors.city}
                 disabled={!isFullyVerified}
               />
 
               <InputField
-                label="Pincode"
+                label="State"
+                id="profile-state"
+                placeholder="e.g. Jharkhand"
+                value={form.state}
+                onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}
+                error={profileErrors.state}
+                disabled={!isFullyVerified}
+              />
+
+              <InputField
+                label="Pin Code"
                 id="profile-pincode"
                 maxLength={6}
-                placeholder="6-digit pincode"
-                value={form.pincode}
-                onChange={(e) => setForm((f) => ({ ...f, pincode: e.target.value }))}
-                error={profileErrors.pincode}
+                placeholder="e.g. 822101"
+                value={form.pinCode}
+                onChange={(e) => setForm((f) => ({ ...f, pinCode: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+                error={profileErrors.pinCode}
                 disabled={!isFullyVerified}
               />
             </div>
 
+            {/* Optional Location Coordinates */}
+            <div className="p-4 rounded-xl border border-border bg-slate-50/60 flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-text-primary">Location Coordinates (Optional)</p>
+                  <p className="text-xs text-text-muted">Auto-fill using GPS or enter longitude &amp; latitude.</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!isFullyVerified || locating}
+                  onClick={handleUseCurrentLocation}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-brand-orange text-brand-orange hover:bg-brand-orange-light transition-colors disabled:opacity-50 self-start sm:self-center"
+                >
+                  <Crosshair size={14} />
+                  {locating ? "Detecting..." : "Use Current Location"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <InputField
+                  label="Longitude"
+                  id="profile-longitude"
+                  placeholder="e.g. 84.0667"
+                  value={form.longitude}
+                  onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))}
+                  disabled={!isFullyVerified}
+                />
+                <InputField
+                  label="Latitude"
+                  id="profile-latitude"
+                  placeholder="e.g. 24.0333"
+                  value={form.latitude}
+                  onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))}
+                  disabled={!isFullyVerified}
+                />
+              </div>
+              {profileErrors.location && <p className="text-xs text-error">⚠ {profileErrors.location}</p>}
+            </div>
+
+            <InputField
+              label="Profile Picture URL (Optional)"
+              id="profile-picture"
+              type="url"
+              placeholder="https://example.com/profile.jpg"
+              value={form.profilePicture}
+              onChange={(e) => setForm((f) => ({ ...f, profilePicture: e.target.value }))}
+              icon={ImageIcon}
+              error={profileErrors.profilePicture}
+              disabled={!isFullyVerified}
+            />
+
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={form.isDefault}
+                disabled={!isFullyVerified}
+                onChange={(e) => setForm((f) => ({ ...f, isDefault: e.target.checked }))}
+                className="w-4 h-4 rounded accent-brand-orange"
+              />
+              <span className="text-sm text-text-muted">Set as default service address</span>
+            </label>
+
             <div className="pt-2">
               <Button
                 type="submit"
+                loading={savingProfile}
                 disabled={!isFullyVerified}
                 className={!isFullyVerified ? "opacity-50 cursor-not-allowed" : ""}
               >
