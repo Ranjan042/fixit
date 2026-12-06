@@ -15,7 +15,6 @@ export const createCustomerProfile = async (req, res) => {
             pinCode,
             location,
             profilePicture,
-            isDefault,
         } = req.body;
 
         const existingProfile = await CustomerProfileModel.findOne({ userId });
@@ -36,11 +35,10 @@ export const createCustomerProfile = async (req, res) => {
             state,
             pinCode,
             location,
-            isDefault,
+            isDefault:true,
         });
 
         const savedAddress = await customerAddress.save();
-        console.log("Saved Address:", savedAddress); // Log the saved address for debugging
         const addressId = savedAddress._id;
 
         const customerProfile = new CustomerProfileModel({
