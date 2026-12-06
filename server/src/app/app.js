@@ -21,6 +21,6 @@ app.use(cookieParser())
 
 app.use("/api/auth", router)
 app.use("/api/verification",verificationRouter)
-app.use("/api/profile", profileRouter)
+app.use("/api/users", profileRouter)
 
 export default app;
