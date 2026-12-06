@@ -92,7 +92,6 @@ const ProfilePage = () => {
     longitude: "",
     latitude: "",
     profilePicture: "",
-    isDefault: true,
   });
   const [profileErrors, setProfileErrors] = useState({});
   const [profileApiError, setProfileApiError] = useState("");
@@ -278,7 +277,6 @@ const ProfilePage = () => {
       city: form.city.trim(),
       state: form.state.trim(),
       pinCode: form.pinCode.trim(),
-      isDefault: Boolean(form.isDefault),
     };
 
     if (form.landmark.trim()) payload.landmark = form.landmark.trim();
@@ -754,17 +752,6 @@ const ProfilePage = () => {
               error={profileErrors.profilePicture}
               disabled={!isFullyVerified}
             />
-
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={form.isDefault}
-                disabled={!isFullyVerified}
-                onChange={(e) => setForm((f) => ({ ...f, isDefault: e.target.checked }))}
-                className="w-4 h-4 rounded accent-brand-orange"
-              />
-              <span className="text-sm text-text-muted">Set as default service address</span>
-            </label>
 
             <div className="pt-2">
               <Button
