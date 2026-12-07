@@ -2,6 +2,7 @@ import { verifyAccessToken } from "../utils/tokenUtils.js";
 import { devLog } from "../loger/devloger.js";
 import sessionModel from "../models/sessionModel.js";
 import UserModel from "../models/userModel.js";
+import CustomerProfileModel from "../models/customerProfile.js";
 
 
 export const identifyUser = async (req, res, next) => {
@@ -71,5 +72,28 @@ export const authorizeVerifiedUser =async  (req,res,next) => {
             message: "User is not verified. Please verify your email and phone number."
         });
     }
-    
+
 }
+
+export const authorizeCompletedProfile = async (req, res, next) => {
+    try {
+        const userId = req.user.sub;
+
+        const profile = await CustomerProfileModel.findOne({ userId });
+
+        if (!profile) {
+            return res.status(403).json({
+                success: false,
+                message: "Please complete your profile first."
+            });
+        }
+
+        next();
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
