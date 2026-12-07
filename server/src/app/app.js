@@ -5,6 +5,7 @@ import verificationRouter from "./routes/verificationRoutes.js";
 import cookieParser from "cookie-parser";
 import config from "./config/config.js";
 import profileRouter from "./routes/profileRoutes.js";
+import addressRouter from "./routes/addressRoutes.js";
 
 const app = express();
 
@@ -22,5 +23,6 @@ app.use(cookieParser())
 app.use("/api/auth", router)
 app.use("/api/verification",verificationRouter)
 app.use("/api/users", profileRouter)
+app.use("/api/addresses",addressRouter)
 
 export default app;
