@@ -27,3 +27,88 @@ export const GetAddresses = async (req, res) => {
         });
     }
 };
+
+export const AddAddress = async (req, res) => {
+    try {
+        const userId = req.user.sub;
+        const { label, houseNumber, street, landmark, city, state, pinCode, location } = req.body;
+
+        const profile = await ProfileModel.findOne({ userId });
+
+        if (!profile) {
+            return res.status(404).json({
+                success: false,
+                message: "Customer profile not found"
+            });
+        }
+
+        const newAddress = new AddressModel({
+            label,
+            houseNumber,
+            street,
+            landmark,
+            city,
+            state,
+            pinCode,
+            location
+        });
+
+        const savedAddress = await newAddress.save();
+
+        profile.addresses.push(savedAddress._id);
+        await profile.save();
+
+        res.status(201).json({
+            success: true,
+            message: "Address added successfully",
+            data: savedAddress
+        });
+    } catch (error) {
+        console.error("Error adding address:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+export const DeleteAddress = async (req, res) => {
+    try {
+        const userId = req.user.sub;
+        const { addressId } = req.params;
+
+        const profile = await ProfileModel.findOne({ userId });
+
+        if (!profile) {
+            return res.status(404).json({
+                success: false,
+                message: "Customer profile not found"
+            });
+        }
+
+        const addressIndex = profile.addresses.indexOf(addressId);
+
+        if (addressIndex === -1) {
+            return res.status(404).json({
+                success: false,
+                message: "Address not found in profile"
+            });
+        }
+
+        profile.addresses.splice(addressIndex, 1);
+        await profile.save();
+        await AddressModel.findByIdAndDelete(addressId);
+
+        res.json({
+            success: true,
+            message: "Address deleted successfully"
+        });
+        
+    } catch (error) {
+        console.error("Error deleting address:", error);
+        res.status(500).json({  
+            success: false,
+            message: "Internal server error"
+        });
+    }
+}
