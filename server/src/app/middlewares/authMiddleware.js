@@ -1,6 +1,7 @@
 import { verifyAccessToken } from "../utils/tokenUtils.js";
 import { devLog } from "../loger/devloger.js";
 import sessionModel from "../models/sessionModel.js";
+import UserModel from "../models/userModel.js";
 
 
 export const identifyUser = async (req, res, next) => {
@@ -50,4 +51,25 @@ export const identifyUser = async (req, res, next) => {
             message: "Authentication failed"
         });
     }
+}
+
+export const authorizeVerifiedUser =async  (req,res,next) => {
+    const userId = req.user.sub;
+
+    const user = await UserModel.findById(userId).select("isEmailVerified isPhoneVerified");
+
+    if (!user) {
+        return res.status(404).json({
+            success: false,
+            message: "User not found"
+        });
+    }
+
+    if (!user.isEmailVerified || !user.isPhoneVerified) {
+        return res.status(403).json({
+            success: false,
+            message: "User is not verified. Please verify your email and phone number."
+        });
+    }
+    
 }
