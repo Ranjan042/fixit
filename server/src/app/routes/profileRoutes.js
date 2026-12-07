@@ -5,6 +5,6 @@ import { createCustomerProfile } from "../controllers/profileController.js";
 
 const profileRouter = express.Router();
 
-profileRouter.post("/customer-profile", identifyUser, validateCustomerProfileCompletion, createCustomerProfile);
+profileRouter.post("/customer-profile", identifyUser, authorizeVerifiedUser,validateCustomerProfileCompletion, createCustomerProfile);
 
 export default profileRouter;
