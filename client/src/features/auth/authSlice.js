@@ -275,6 +275,13 @@ const authSlice = createSlice({
         }
       }
     });
+
+    // ── Create Customer Profile ───────────────────────────────────────────────
+    builder.addCase(createCustomerProfile.fulfilled, (state) => {
+      if (state.user) {
+        state.user.isProfileCompleted = true;
+      }
+    });
   },
 });
 

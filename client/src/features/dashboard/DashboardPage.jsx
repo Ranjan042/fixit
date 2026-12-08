@@ -15,6 +15,7 @@ const DashboardPage = () => {
   };
 
   const isFullyVerified = Boolean(user?.isEmailVerified && user?.isPhoneVerified);
+  const isProfileCompleted = Boolean(user?.isProfileCompleted);
 
   return (
     <div className="min-h-screen bg-background">
@@ -36,16 +37,24 @@ const DashboardPage = () => {
 
       {/* Content */}
       <main className="max-w-4xl mx-auto px-4 py-10">
-        {!isFullyVerified && (
+        {(!isFullyVerified || !isProfileCompleted) && (
           <div
             onClick={() => navigate("/profile")}
             className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 cursor-pointer hover:bg-amber-100/70 transition-colors"
           >
             <div className="text-sm text-amber-900">
-              <strong>Verify your email &amp; phone</strong> to complete your profile and unlock all features.
+              {!isFullyVerified ? (
+                <>
+                  <strong>Verify your email &amp; phone</strong> to unlock profile completion.
+                </>
+              ) : (
+                <>
+                  <strong>Complete your customer profile</strong> to add your service address and unlock all features.
+                </>
+              )}
             </div>
             <span className="text-xs font-semibold text-brand-orange whitespace-nowrap flex items-center gap-1">
-              Verify Now <ChevronRight size={14} />
+              {!isFullyVerified ? "Verify Now" : "Complete Now"} <ChevronRight size={14} />
             </span>
           </div>
         )}
@@ -79,7 +88,7 @@ const DashboardPage = () => {
           </div>
 
           <span className="text-sm font-medium text-brand-orange hidden sm:flex items-center gap-1">
-            Complete Profile <ChevronRight size={16} />
+            {isProfileCompleted ? "View Profile" : "Complete Profile"} <ChevronRight size={16} />
           </span>
         </div>
 
