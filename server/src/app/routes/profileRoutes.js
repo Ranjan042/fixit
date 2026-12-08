@@ -1,5 +1,5 @@
 import express from "express";
-import { identifyUser } from "../middlewares/authMiddleware.js";
+import { authorizeVerifiedUser, identifyUser } from "../middlewares/authMiddleware.js";
 import { validateCustomerProfileCompletion } from "../validators/profileValidator.js";
 import { createCustomerProfile } from "../controllers/profileController.js";
 
