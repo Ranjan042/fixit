@@ -73,6 +73,8 @@ export const authorizeVerifiedUser =async  (req,res,next) => {
         });
     }
 
+    next();
+
 }
 
 export const authorizeCompletedProfile = async (req, res, next) => {
