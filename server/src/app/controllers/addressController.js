@@ -106,14 +106,14 @@ export const DeleteAddress = async (req, res) => {
 
     } catch (error) {
         console.error("Error deleting address:", error);
-        res.status(500).json({  
+        res.status(500).json({
             success: false,
             message: "Internal server error"
         });
     }
 }
 
-export const MakeAddressDefault = async (req,res) => {
+export const MakeAddressDefault = async (req, res) => {
     try {
         const userId = req.user.sub;
 
@@ -155,3 +155,45 @@ export const MakeAddressDefault = async (req,res) => {
     }
 }
 
+export const UpdateAddress = async (req, res) => {
+    try {
+        const userId = req.user.sub;
+        const { addressId } = req.params;
+        const { label, houseNumber, street, landmark, city, state, pinCode, location } = req.body;
+
+        const profile = await ProfileModel.findOne({ userId });
+
+        if (!profile) {
+            return res.status(404).json({
+                success: false,
+                message: "Customer profile not found"
+            });
+        }
+        if (!profile.addresses.includes(addressId)) {
+            return res.status(404).json({
+                success: false,
+                message: "Address not found in profile"
+            });
+        }
+
+        const updatedAddress = await AddressModel.findByIdAndUpdate
+
+            (
+                addressId,
+                { label, houseNumber, street, landmark, city, state, pinCode, location },
+                { new: true }
+            );
+
+        res.json({
+            success: true,
+            message: "Address updated successfully",
+            data: updatedAddress
+        });
+    } catch (error) {
+        console.error("Error updating address:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+}
