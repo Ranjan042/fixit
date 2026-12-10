@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const providerProfileSchema = new mongoose.Schema(
@@ -10,32 +9,10 @@ const providerProfileSchema = new mongoose.Schema(
             unique: true,
         },
 
-        businessName: {
-            type: String,
-            trim: true,
-        },
-
         profilePicture: {
             type: String,
             default: null,
         },
-
-        bio: {
-            type: String,
-            trim: true,
-            maxlength: 500,
-        },
-
-        experienceYears: {
-            type: Number,
-            min: 0,
-            default: 0,
-        },
-
-        skills: [{
-            type: String,
-            trim: true,
-        }],
 
         addresses: [{
             type: mongoose.Schema.Types.ObjectId,
@@ -44,19 +21,8 @@ const providerProfileSchema = new mongoose.Schema(
 
         serviceRadius: {
             type: Number,
-            default: 10, // kilometers
+            default: 10,
             min: 1,
-        },
-
-        verificationStatus: {
-            type: String,
-            enum: ["pending", "verified", "rejected"],
-            default: "pending",
-        },
-
-        rejectionReason: {
-            type: String,
-            default: null,
         },
 
         isAvailable: {
