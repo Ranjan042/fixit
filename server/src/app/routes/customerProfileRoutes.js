@@ -3,8 +3,8 @@ import { authorizeVerifiedUser, identifyUser } from "../middlewares/authMiddlewa
 import { validateCustomerProfileCompletion } from "../validators/profileValidator.js";
 import { createCustomerProfile } from "../controllers/profileController.js";
 
-const profileRouter = express.Router();
+const customerProfileRouter = express.Router();
 
-profileRouter.post("/customer-profile", identifyUser, authorizeVerifiedUser,validateCustomerProfileCompletion, createCustomerProfile);
+customerProfileRouter.post("/profile", identifyUser, authorizeVerifiedUser,validateCustomerProfileCompletion, createCustomerProfile);
 
-export default profileRouter;
+export default customerProfileRouter;
