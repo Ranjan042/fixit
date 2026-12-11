@@ -51,12 +51,15 @@ const CustomerRegisterPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
+    console.log("Validation errors:", errs); // Debugging line
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setErrors({});
 
     const result = await dispatch(
-      registerUser({ name: form.name, email: form.email, password: form.password, role: "customer" })
+      registerUser({ name: form.name, email: form.email, password: form.password, role: "customer", phone: form.phone })
     );
+
+    console.log("Dispatch result:", result); // Debugging line
     if (registerUser.fulfilled.match(result)) {
       navigate("/login", { state: { registered: true } });
     }
