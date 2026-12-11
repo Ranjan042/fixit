@@ -6,6 +6,7 @@ import CustomerProfileModel from "../models/customerProfile.js";
 
 
 export const identifyUser = async (req, res, next) => {
+    
     try {
         const accessToken = req.headers.authorization?.split(" ")[1];
 
