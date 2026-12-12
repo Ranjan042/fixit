@@ -1,3 +1,5 @@
+import { requirements } from "./passwordRequirements";
+
 const levels = [
   { label: "Weak", color: "bg-error", min: 1 },
   { label: "Fair", color: "bg-yellow-400", min: 2 },
@@ -5,17 +7,9 @@ const levels = [
   { label: "Strong", color: "bg-success", min: 4 },
 ];
 
-export const requirements = [
-  { id: "length", label: "At least 8 characters", test: (pw) => pw.length >= 8 },
-  { id: "uppercase", label: "Contains a capital letter", test: (pw) => /[A-Z]/.test(pw) },
-  { id: "number", label: "Contains a number", test: (pw) => /[0-9]/.test(pw) },
-  { id: "special", label: "Contains a special character", test: (pw) => /[^A-Za-z0-9]/.test(pw) },
-];
-
-export const getStrength = (password) => {
-  
+const getStrength = (password) => {
   if (!password) return 0;
-  return requirements.reduce((score,req) => (req.test(password) ? score + 1 : score) ,0)
+  return requirements.reduce((score, req) => (req.test(password) ? score + 1 : score), 0);
 };
 
 const PasswordStrengthBar = ({ password }) => {

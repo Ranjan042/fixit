@@ -16,9 +16,9 @@ import {
   selectIsLoading,
   selectAuthError,
   selectIsAuthenticated,
-  selectUser,
   clearError,
 } from "./authSlice";
+import { isValidEmail } from "./validation";
 
 const LoginPage = () => {
   const dispatch = useDispatch();
@@ -27,7 +27,6 @@ const LoginPage = () => {
   const isLoading = useSelector(selectIsLoading);
   const error = useSelector(selectAuthError);
   const isAuthenticated = useSelector(selectIsAuthenticated);
-  const user = useSelector(selectUser);
   const justRegistered = location.state?.registered;
 
   const [form, setForm] = useState({ email: "", password: "", remember: false });
@@ -45,10 +44,12 @@ const LoginPage = () => {
 
   const validate = () => {
     const e = {};
-    if (!form.email) e.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = "Enter a valid email";
+    if (!form.email.trim()) e.email = "Email is required";
+    else if (!isValidEmail(form.email)) e.email = "Enter a valid email address";
     if (!form.password) e.password = "Password is required";
-    else if (form.password.length < 8) e.password = "Minimum 8 characters";
+    else if (form.password.length < 8 || form.password.length > 64) {
+      e.password = "Password must be between 8 and 64 characters";
+    }
     return e;
   };
 

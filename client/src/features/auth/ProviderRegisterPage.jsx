@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Mail, User, Check } from "lucide-react";
 import {
@@ -11,6 +11,13 @@ import {
   FixItLogo,
 } from "../../components/ui";
 import { registerUser, selectIsLoading, selectAuthError, clearError } from "./authSlice";
+import {
+  isValidEmail,
+  isValidName,
+  isValidNewPassword,
+  isValidPhone,
+  PASSWORD_ERROR_MESSAGE,
+} from "./validation";
 
 const STEPS = ["Personal Info", "Professional Info", "Location", "Documents"];
 
@@ -45,10 +52,13 @@ const ProviderRegisterPage = () => {
     const e = {};
     if (step === 0) {
       if (!form.name.trim()) e.name = "Name is required";
-      if (!form.email) e.email = "Email is required";
-      else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = "Invalid email";
-      if (!form.phone || !/^\d{10}$/.test(form.phone)) e.phone = "Valid 10-digit number required";
-      if (!form.password || form.password.length < 8) e.password = "Minimum 8 characters";
+      else if (!isValidName(form.name)) e.name = "Name must be at least 2 letters and contain only letters and spaces";
+      if (!form.email.trim()) e.email = "Email is required";
+      else if (!isValidEmail(form.email)) e.email = "Enter a valid email address";
+      if (!form.phone) e.phone = "Phone is required";
+      else if (!isValidPhone(form.phone)) e.phone = "Enter a valid 10-digit number";
+      if (!form.password) e.password = "Password is required";
+      else if (!isValidNewPassword(form.password)) e.password = PASSWORD_ERROR_MESSAGE;
       if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords don't match";
     }
     if (step === 1) {
@@ -74,8 +84,40 @@ const ProviderRegisterPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errs = {};
+    [
+      { key: "idProof", label: "Identity proof", required: true },
+      { key: "photo", label: "Profile photograph", required: true },
+      { key: "certificate", label: "Professional certificate", required: false },
+    ].forEach(({ key, label, required }) => {
+      const file = form[key];
+      if (!file && required) {
+        errs[key] = `${label} is required`;
+      } else if (file && file.size > 5 * 1024 * 1024) {
+        errs[key] = `${label} must be 5 MB or smaller`;
+      } else if (
+        file &&
+        !file.type.startsWith("image/") &&
+        file.type !== "application/pdf" &&
+        !/\.(jpe?g|png|pdf)$/i.test(file.name)
+      ) {
+        errs[key] = `${label} must be a JPG, PNG, or PDF file`;
+      }
+    });
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
+
+    setErrors({});
     const result = await dispatch(
-      registerUser({ name: form.name, email: form.email, password: form.password, role: "provider" })
+      registerUser({
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        password: form.password,
+        role: "provider",
+      })
     );
     if (registerUser.fulfilled.match(result)) {
       navigate("/login", { state: { registered: true } });
@@ -233,6 +275,7 @@ const ProviderRegisterPage = () => {
                     {form[key] && <span className="text-xs text-success mt-2 font-medium">✓ {form[key].name}</span>}
                     <input type="file" accept="image/*,.pdf" className="hidden" onChange={set(key)} />
                   </label>
+                  {errors[key] && <p className="text-xs text-error mt-1">⚠ {errors[key]}</p>}
                 </div>
               ))}
             </div>

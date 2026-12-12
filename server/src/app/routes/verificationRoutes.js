@@ -1,11 +1,15 @@
 import { Router } from "express";
 import { identifyUser } from "../middlewares/authMiddleware.js";
 import {
+    resetPassword,
     sendEmailOtp,
-    verifyEmailOtp,
-    sendPhoneOtp,
-    verifyPhoneOtp,
+    sendPasswordResetOtp,
+    verifyEmailOtp
 } from "../controllers/verificationController.js";
+import {
+    validateForgotPassword,
+    validateResetPassword
+} from "../validators/authValidator.js";
 
 const verificationRouter = Router();
 
@@ -14,8 +18,8 @@ verificationRouter.post("/email/send-otp", identifyUser, sendEmailOtp)
 
 verificationRouter.post("/email/verify-otp", identifyUser, verifyEmailOtp)
 
-verificationRouter.post("/phone/send-otp", identifyUser, sendPhoneOtp)
+verificationRouter.post("/password-reset/send-otp", validateForgotPassword, sendPasswordResetOtp)
 
-verificationRouter.post("/phone/verify-otp", identifyUser, verifyPhoneOtp)
+verificationRouter.post("/password-reset/confirm", validateResetPassword, resetPassword)
 
 export default verificationRouter

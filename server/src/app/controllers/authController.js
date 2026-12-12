@@ -9,24 +9,89 @@ import {
     revokeUserSession,
 } from "../services/authService.js";
 
-export const register = asyncHandler(async (req, res) => {
-    const payload = matchedData(req, { locations: ["body"] });
-    const user = await registerUser(payload);
+export const register = async (req, res) => {
+    try {
+        const { name, email, phone, password, role } = req.body;
 
-    return res.status(201).json({
-        success: true,
-        message: "User registered successfully",
-        user,
-    });
-});
+        const existingUser = await UserModel.findOne({ email });
 
-export const login = asyncHandler(async (req, res) => {
-    const { email, password } = matchedData(req, { locations: ["body"] });
-    const { accessToken, refreshToken, user } = await authenticateUser({
-        email,
-        password,
-        device: req.headers["user-agent"],
-    });
+        if (existingUser) {
+            return res.status(409).json({
+                success: false,
+                message: "User already exists"
+            })
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        const user = await UserModel.create({
+            name,
+            email,
+            phone,
+            role,
+            password: hashedPassword
+        })
+
+        return res.status(201).json({
+            success: true,
+            message: "User registered successfully",
+            user: {
+                id: user._id,
+                username: user.username,
+                email: user.email
+            }
+        })
+
+
+    } catch (error) {
+        console.error("Register error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+
+        });
+    }
+}
+
+export const login = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const existingUser = await UserModel.findOne({ email }).select("+password");
+
+        if (!existingUser) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid credentials"
+            });
+        }
+        const isPasswordValid = await bcrypt.compare(
+            password,
+            existingUser.password
+        );
+
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid credentials"
+            });
+        }
+
+        const sessionId = new mongoose.Types.ObjectId();
+        const newAccessToken = generateAccessToken(existingUser._id, sessionId);
+        const newRefreshToken = generateRefreshToken(existingUser._id, sessionId);
+
+        const expiresAt = new Date(
+            Date.now() + 7 * 24 * 60 * 60 * 1000
+        );
+
+        await sessionModel.create({
+            _id: sessionId,
+            userId: existingUser._id,
+            refreshTokenHash: hashToken(newRefreshToken),
+            device: req.headers["user-agent"] || "Unknown",
+            expiresAt
+        });
 
     res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);
 
