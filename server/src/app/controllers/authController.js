@@ -1,315 +1,73 @@
-import bcrypt from "bcryptjs"
-import UserModel from "../models/userModel.js";
-import sessionModel from "../models/sessionModel.js";
-import config from "../config/config.js"
 import { matchedData } from "express-validator";
-import { generateAccessToken, generateRefreshToken, hashToken, verifyRefreshToken } from "../utils/tokenUtils.js";
-import { devLog } from "../loger/devloger.js";
-import mongoose from "mongoose";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import {
+    REFRESH_COOKIE_OPTIONS,
+    registerUser,
+    authenticateUser,
+    getCurrentUser,
+    refreshUserSession,
+    revokeUserSession,
+} from "../services/authService.js";
 
-export const register = async (req, res) => {
-    try {
-        const { name, email, password, role, phone } =
-            matchedData(req, { locations: ["body"] });
+export const register = asyncHandler(async (req, res) => {
+    const payload = matchedData(req, { locations: ["body"] });
+    const user = await registerUser(payload);
 
-        const existingEmail = await UserModel.findOne({ email, isEmailVerified: true });
+    return res.status(201).json({
+        success: true,
+        message: "User registered successfully",
+        user,
+    });
+});
 
-        if (existingEmail) {
-            return res.status(409).json({
-                success: false,
-                message: "Email is already registered"
-            });
-        }
+export const login = asyncHandler(async (req, res) => {
+    const { email, password } = matchedData(req, { locations: ["body"] });
+    const { accessToken, refreshToken, user } = await authenticateUser({
+        email,
+        password,
+        device: req.headers["user-agent"],
+    });
 
-        const existingPhone = await UserModel.findOne({ phone, isPhoneVerified: true });
+    res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);
 
-        if (existingPhone) {
-            return res.status(409).json({
-                success: false,
-                message: "Phone number is already registered"
-            });
-        }
+    return res.status(200).json({
+        success: true,
+        message: "User logged in successfully",
+        accessToken,
+        user,
+    });
+});
 
-        const hashedPassword = await bcrypt.hash(password, 12);
+export const me = asyncHandler(async (req, res) => {
+    const user = await getCurrentUser(req.user.sub);
 
-        const user = await UserModel.create({
-            name,
-            email,
-            phone,
-            role,
-            password: hashedPassword,
-        })
+    return res.status(200).json({
+        success: true,
+        message: "User fetched successfully",
+        user,
+    });
+});
 
-        return res.status(201).json({
-            success: true,
-            message: "User registered successfully",
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email
-            }
-        })
+export const refreshToken = asyncHandler(async (req, res) => {
+    const { accessToken, refreshToken: rotatedRefreshToken } =
+        await refreshUserSession(req.cookies?.refreshToken);
 
+    res.cookie("refreshToken", rotatedRefreshToken, REFRESH_COOKIE_OPTIONS);
 
-    } catch (error) {
-        devLog("Register error: ", error.message)
+    return res.status(200).json({
+        success: true,
+        accessToken,
+    });
+});
 
-        if (error.code === 11000) {
-            return res.status(409).json({
-                success: false,
-                message: "Email or phone number is already registered"
-            });
-        }
+export const logout = asyncHandler(async (req, res) => {
+    await revokeUserSession(req.cookies?.refreshToken);
 
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-    }
-}
+    const { maxAge: _maxAge, ...clearCookieOptions } = REFRESH_COOKIE_OPTIONS;
+    res.clearCookie("refreshToken", clearCookieOptions);
 
-export const login = async (req, res) => {
-    try {
-        const { email, password } = req.body;
-
-        const existingUser = await UserModel.findOne({ email }).select("+password");
-
-        if (!existingUser) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid credentials"
-            });
-        }
-        const isPasswordValid = await bcrypt.compare(
-            password,
-            existingUser.password
-        );
-
-        if (!isPasswordValid) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid credentials"
-            });
-        }
-
-        const sessionId = new mongoose.Types.ObjectId();
-        const newAccessToken = generateAccessToken(existingUser._id, sessionId);
-        const newRefreshToken = generateRefreshToken(existingUser._id, sessionId);
-
-        const expiresAt = new Date(
-            Date.now() + 7 * 24 * 60 * 60 * 1000
-        );
-
-        await sessionModel.create({
-            _id: sessionId,
-            userId: existingUser._id,
-            refreshTokenHash: hashToken(newRefreshToken),
-            device: req.headers["user-agent"] || "Unknown",
-            expiresAt
-        });
-
-
-        res.cookie("refreshToken", newRefreshToken, {
-            httpOnly: true,
-            secure: config.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-            path: "/"
-        });
-
-
-        return res.status(200).json({
-            success: true,
-            message: "User logged in successfully",
-            accessToken: newAccessToken,
-            user: {
-                id: existingUser._id,
-                name: existingUser.name,
-                email: existingUser.email
-            }
-        });
-
-    } catch (error) {
-
-        devLog(error.stack)
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-
-        });
-    }
-};
-
-export const me = async (req, res) => {
-    try {
-        const userId = req.user.sub;
-
-        const user = await UserModel.findById(userId)
-            .select("name email avatar phone isEmailVerified isPhoneVerified role createdAt isProfileComplete");
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "User fetched successfully",
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                avatar: user.avatar,
-                phone: user.phone,
-                isEmailVerified: user.isEmailVerified,
-                isPhoneVerified: user.isPhoneVerified,
-                isProfileCompleted: user.isProfileComplete,
-                role: user.role,
-                createdAt: user.createdAt
-            }
-        });
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-    }
-};
-
-export const refreshToken = async (req, res) => {
-    try {
-        const incomingRefreshToken = req.cookies?.refreshToken;
-
-        if (!incomingRefreshToken) {
-            return res.status(401).json({
-                success: false,
-                message: "Refresh token missing"
-            })
-        }
-
-        const result = verifyRefreshToken(incomingRefreshToken)
-
-        if (!result.success) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid credentials"
-            })
-        }
-
-        const session = await sessionModel.findOne({
-            _id: result.decoded.sid,
-            userId: result.decoded.sub,
-            refreshTokenHash: hashToken(incomingRefreshToken),
-            revokedAt: null,
-            expiresAt: { $gt: new Date() }
-        });
-
-        if (!session) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid or revoked session"
-            });
-        }
-
-        const newAccessToken = generateAccessToken(
-            result.decoded.sub,
-            result.decoded.sid
-        );
-
-        const newRefreshToken = generateRefreshToken(
-            result.decoded.sub,
-            result.decoded.sid
-        );
-
-        const updatedSession = await sessionModel.findOneAndUpdate(
-            {
-                _id: session._id,
-                refreshTokenHash: hashToken(incomingRefreshToken),
-                revokedAt: null,
-                expiresAt: { $gt: new Date() }
-            },
-            {
-                $set: {
-                    refreshTokenHash: hashToken(newRefreshToken),
-                    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-                }
-            },
-            { returnDocument: "after" }
-        );
-
-        if (!updatedSession) {
-            return res.status(401).json({
-                success: false,
-                message: "Session already refreshed or revoked"
-            });
-        }
-
-        res.cookie("refreshToken", newRefreshToken, {
-            httpOnly: true,
-            secure: config.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-            path: "/"
-        });
-
-        return res.status(200).json({
-            success: true,
-            accessToken: newAccessToken
-        });
-
-    } catch (error) {
-        devLog(error.stack)
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        })
-    }
-}
-
-export const logout = async (req, res) => {
-    try {
-        const incomingRefreshToken = req.cookies?.refreshToken;
-
-        if (incomingRefreshToken) {
-
-            const result = verifyRefreshToken(incomingRefreshToken);
-
-            if (result.success) {
-                await sessionModel.findOneAndUpdate(
-                    {
-                        _id: result.decoded.sid,
-                        userId: result.decoded.sub,
-                        revokedAt: null
-                    },
-                    {
-                        $set: { revokedAt: new Date() }
-                    }
-                );
-            }
-        }
-
-        res.clearCookie("refreshToken", {
-            httpOnly: true,
-            secure: config.NODE_ENV === "production",
-            sameSite: "strict",
-            path: "/"
-        });
-
-        return res.status(200).json({
-            success: true,
-            message: "Logged out successfully"
-        });
-
-    } catch (error) {
-        devLog(error.stack);
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-    }
-};
-
+    return res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+    });
+});
