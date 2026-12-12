@@ -11,6 +11,13 @@ import {
   FormError,
 } from "../../components/ui";
 import { registerUser, selectIsLoading, selectAuthError, clearError } from "./authSlice";
+import {
+  isValidEmail,
+  isValidName,
+  isValidNewPassword,
+  isValidPhone,
+  PASSWORD_ERROR_MESSAGE,
+} from "./validation";
 
 const CustomerRegisterPage = () => {
   const dispatch = useDispatch();
@@ -36,13 +43,13 @@ const CustomerRegisterPage = () => {
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Name is required";
-    else if (!/^[a-zA-Z\s]+$/.test(form.name)) e.name = "Only letters and spaces";
-    if (!form.email) e.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = "Invalid email";
+    else if (!isValidName(form.name)) e.name = "Name must be at least 2 letters and contain only letters and spaces";
+    if (!form.email.trim()) e.email = "Email is required";
+    else if (!isValidEmail(form.email)) e.email = "Enter a valid email address";
     if (!form.phone) e.phone = "Phone is required";
-    else if (!/^\d{10}$/.test(form.phone)) e.phone = "Enter valid 10-digit number";
+    else if (!isValidPhone(form.phone)) e.phone = "Enter a valid 10-digit number";
     if (!form.password) e.password = "Password is required";
-    else if (form.password.length < 8) e.password = "Minimum 8 characters";
+    else if (!isValidNewPassword(form.password)) e.password = PASSWORD_ERROR_MESSAGE;
     if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords don't match";
     if (!form.agree) e.agree = "Please accept the Terms";
     return e;
@@ -56,7 +63,13 @@ const CustomerRegisterPage = () => {
     setErrors({});
 
     const result = await dispatch(
-      registerUser({ name: form.name, email: form.email, password: form.password, role: "customer", phone: form.phone })
+      registerUser({
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        password: form.password,
+        role: "customer",
+      })
     );
 
     console.log("Dispatch result:", result); // Debugging line

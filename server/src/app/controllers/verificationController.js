@@ -5,6 +5,7 @@ import { generateOTP, hashOTP } from "../utils/otpUtils.js";
 import { normalizePhoneNumber } from "../utils/phoneUtils.js";
 import UserModel from "../models/userModel.js";
 import { devLog } from "../loger/devloger.js";
+import bcrypt from "bcryptjs";
 
 export const sendEmailOtp = async (req, res) => {
     try {
@@ -171,41 +172,15 @@ export const verifyEmailOtp = async (req, res) => {
     }
 };
 
-export const sendPhoneOtp = async (req, res) => {
+export const sendPasswordResetOtp = async (req, res) => {
     try {
-        const userId = req.user.sub;
-        const { phone } = req.body || {};
-
-        const user = await UserModel.findById(userId);
+        const email = req.body.email;
+        const user = await UserModel.findOne({ email });
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        if (user.isPhoneVerified) {
-            return res.status(400).json({
-                success: false,
-                message: "Phone number is already verified"
-            });
-        }
-
-        const rawPhone = phone || user.phone;
-
-        if (!rawPhone) {
-            return res.status(400).json({
-                success: false,
-                message: "Phone number is required"
-            });
-        }
-
-        const normalizedPhone = normalizePhoneNumber(rawPhone);
-        if (!normalizedPhone) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid phone number"
+            return res.status(200).json({
+                success: true,
+                message: "If an account exists for that email, a reset code has been sent."
             });
         }
 
@@ -214,95 +189,78 @@ export const sendPhoneOtp = async (req, res) => {
         await OTPModel.findOneAndUpdate(
             {
                 userId: user._id,
-                channel: "phone",
-                purpose: "phone_verification"
+                channel: "email",
+                purpose: "password_reset"
             },
             {
                 $set: {
                     otpHash: hashOTP(otp),
-                    target: normalizedPhone,
+                    target: user.email,
                     expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-                    attempts: 0
+                    attempts: 0,
+                    consumedAt: null
                 }
             },
             { upsert: true, new: true }
         );
 
-        await sendSms({
+        await sendEmail({
             to: user.email,
-            body: otp
+            subject: "FixIt - Password Reset Code",
+            html: `
+                <div>
+                    <h2>Password Reset</h2>
+                    <p>Your FixIt password reset code is:</p>
+                    <h1>${otp}</h1>
+                    <p>This code expires in 5 minutes. Do not share it with anyone.</p>
+                </div>
+            `
         });
 
         return res.status(200).json({
             success: true,
-            message: "OTP sent successfully"
+            message: "If an account exists for that email, a reset code has been sent."
         });
     } catch (error) {
-        devLog("Send Phone OTP Error:", error.message);
-
+        devLog("Send Password Reset OTP Error: ", error.message);
         return res.status(500).json({
             success: false,
-            message: "Failed to send verification OTP"
+            message: "Unable to send a password reset code right now. Please try again."
         });
     }
 };
 
-export const verifyPhoneOtp = async (req, res) => {
+export const resetPassword = async (req, res) => {
     try {
-        const userId = req.user.sub;
-        const { otp } = req.body || {};
-
-        if (!otp || !/^\d{6}$/.test(otp)) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid 6-digit OTP"
-            });
-        }
-
-        const user = await UserModel.findById(userId);
+        const { email, otp, password } = req.body;
+        const user = await UserModel.findOne({ email }).select("+password");
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        if (user.isPhoneVerified) {
             return res.status(400).json({
                 success: false,
-                message: "Phone number is already verified"
+                message: "Invalid or expired reset code. Request a new code and try again."
             });
         }
 
         const otpRecord = await OTPModel.findOne({
             userId: user._id,
-            channel: "phone",
-            purpose: "phone_verification"
+            channel: "email",
+            purpose: "password_reset"
         });
 
-        if (!otpRecord) {
+        if (!otpRecord || otpRecord.expiresAt <= new Date()) {
+            if (otpRecord) await OTPModel.deleteOne({ _id: otpRecord._id });
             return res.status(400).json({
                 success: false,
-                message: "OTP not found. Please request a new OTP"
-            });
-        }
-
-        if (otpRecord.expiresAt <= new Date()) {
-            await OTPModel.deleteOne({ _id: otpRecord._id });
-
-            return res.status(400).json({
-                success: false,
-                message: "OTP has expired. Please request a new OTP"
+                message: "Invalid or expired reset code. Request a new code and try again."
             });
         }
 
         if (otpRecord.attempts >= 5) {
             await OTPModel.deleteOne({ _id: otpRecord._id });
-
             return res.status(429).json({
                 success: false,
-                message: "Maximum OTP attempts exceeded. Please request a new OTP"
+                message: "Too many incorrect attempts. Request a new reset code."
             });
         }
 
@@ -311,30 +269,25 @@ export const verifyPhoneOtp = async (req, res) => {
                 { _id: otpRecord._id },
                 { $inc: { attempts: 1 } }
             );
-
             return res.status(400).json({
                 success: false,
-                message: "Invalid OTP"
+                message: "Invalid or expired reset code. Request a new code and try again."
             });
         }
 
-        user.isPhoneVerified = true;
-        user.phone = otpRecord.target;
+        user.password = await bcrypt.hash(password, 12);
         await user.save();
-
         await OTPModel.deleteOne({ _id: otpRecord._id });
 
         return res.status(200).json({
             success: true,
-            message: "Phone verified successfully",
-            phone: user.phone
+            message: "Password reset successfully."
         });
     } catch (error) {
-        console.error("Verify Phone OTP Error:", error);
-
+        devLog("Reset Password Error: ", error.message);
         return res.status(500).json({
             success: false,
-            message: "Failed to verify phone OTP"
+            message: "Unable to reset your password right now. Please try again."
         });
     }
 };

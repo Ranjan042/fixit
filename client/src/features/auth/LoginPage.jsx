@@ -9,15 +9,16 @@ import {
   Button,
   FormError,
   FixItLogo,
+  PasswordStrengthBar,
 } from "../../components/ui";
 import {
   loginUser,
   selectIsLoading,
   selectAuthError,
   selectIsAuthenticated,
-  selectUser,
   clearError,
 } from "./authSlice";
+import { isValidEmail } from "./validation";
 
 const LoginPage = () => {
   const dispatch = useDispatch();
@@ -26,7 +27,6 @@ const LoginPage = () => {
   const isLoading = useSelector(selectIsLoading);
   const error = useSelector(selectAuthError);
   const isAuthenticated = useSelector(selectIsAuthenticated);
-  const user = useSelector(selectUser);
   const justRegistered = location.state?.registered;
 
   const [form, setForm] = useState({ email: "", password: "", remember: false });
@@ -44,10 +44,12 @@ const LoginPage = () => {
 
   const validate = () => {
     const e = {};
-    if (!form.email) e.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = "Enter a valid email";
+    if (!form.email.trim()) e.email = "Email is required";
+    else if (!isValidEmail(form.email)) e.email = "Enter a valid email address";
     if (!form.password) e.password = "Password is required";
-    else if (form.password.length < 8) e.password = "Minimum 8 characters";
+    else if (form.password.length < 8 || form.password.length > 64) {
+      e.password = "Password must be between 8 and 64 characters";
+    }
     return e;
   };
 
@@ -93,12 +95,7 @@ const LoginPage = () => {
         />
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="password" className="form-label mb-0">Password</label>
-            <Link to="/forgot-password" className="text-sm text-brand-orange hover:underline font-medium">
-              Forgot Password?
-            </Link>
-          </div>
+         
           <PasswordInput
             id="password"
             placeholder="••••••••"
@@ -106,6 +103,13 @@ const LoginPage = () => {
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             error={errors.password}
           />
+          <PasswordStrengthBar password={form.password}  />
+           <div className="flex items-center justify-between mb-1.5 mt-1.5">
+            {/* <label htmlFor="password" className="form-label mb-0">Password</label> */}
+            <Link to="/forgot-password" className="text-sm text-brand-orange hover:underline font-medium">
+              Forgot Password?
+            </Link>
+          </div>
         </div>
 
         <label className="flex items-center gap-2 cursor-pointer select-none">

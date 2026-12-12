@@ -1,6 +1,16 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import authAPI from "./authAPI";
 
+const getApiErrorMessage = (payload, fallback) => {
+  const validationMessages = payload?.errors
+    ?.map((error) => error.message)
+    .filter(Boolean);
+
+  return validationMessages?.length
+    ? validationMessages.join(". ")
+    : payload?.message || fallback;
+};
+
 // ─── Async Thunks ────────────────────────────────────────────────────────────
 
 export const registerUser = createAsyncThunk(
@@ -189,7 +199,7 @@ const authSlice = createSlice({
       })
       .addCase(registerUser.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload?.message || "Registration failed";
+        state.error = getApiErrorMessage(action.payload, "Registration failed");
       });
 
     // ── Login ─────────────────────────────────────────────────────────────────
@@ -208,7 +218,7 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload?.message || "Login failed";
+        state.error = getApiErrorMessage(action.payload, "Login failed");
       });
 
     // ── Fetch Me ──────────────────────────────────────────────────────────────
