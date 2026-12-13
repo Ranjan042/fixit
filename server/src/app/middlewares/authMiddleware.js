@@ -3,6 +3,7 @@ import { devLog } from "../loger/devloger.js";
 import sessionModel from "../models/sessionModel.js";
 import UserModel from "../models/userModel.js";
 import CustomerProfileModel from "../models/customerProfile.js";
+import ProviderProfileModel from "../models/providerProfileModel.js";
 
 
 export const identifyUser = async (req, res, next) => {
@@ -55,48 +56,71 @@ export const identifyUser = async (req, res, next) => {
     }
 }
 
-export const authorizeVerifiedUser =async  (req,res,next) => {
-    const userId = req.user.sub;
+export const authorizeVerifiedUser = async (req, res, next) => {
+    try {
+        const userId = req.user.sub;
 
-    const user = await UserModel.findById(userId).select("isEmailVerified isPhoneVerified");
+        const user = await UserModel.findById(userId).select(
+            "isEmailVerified isPhoneVerified isActive role"
+        );
 
-    if (!user) {
-        return res.status(404).json({
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found",
+            });
+        }
+
+        if (!user.isActive) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been suspended or blocked.",
+            });
+        }
+
+        if (!user.isEmailVerified || !user.isPhoneVerified) {
+            return res.status(403).json({
+                success: false,
+                code: "VERIFICATION_REQUIRED",
+                message: "User is not verified. Please verify your email and phone number.",
+            });
+        }
+
+        req.authUser = user;
+        next();
+    } catch (error) {
+        return res.status(500).json({
             success: false,
-            message: "User not found"
+            message: "Internal server error",
         });
     }
+};
 
-    if (!user.isEmailVerified || !user.isPhoneVerified) {
-        return res.status(403).json({
-            success: false,
-            message: "User is not verified. Please verify your email and phone number."
-        });
-    }
-
-    next();
-
-}
 
 export const authorizeCompletedProfile = async (req, res, next) => {
     try {
         const userId = req.user.sub;
+        const role = req.authUser?.role;
 
-        const profile = await CustomerProfileModel.findOne({ userId });
+        const ProfileModel =
+            role === "provider" ? ProviderProfileModel : CustomerProfileModel;
+
+        const profile = await ProfileModel.findOne({ userId });
 
         if (!profile) {
             return res.status(403).json({
                 success: false,
-                message: "Please complete your profile first."
+                message: "Please complete your profile first.",
             });
         }
 
+        req.userProfile = profile;
+        req.userProfileModel = ProfileModel;
         next();
-
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "Internal server error"
+            message: "Internal server error",
         });
     }
 };
