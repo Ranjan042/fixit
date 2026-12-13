@@ -1,17 +1,34 @@
-import {Router} from "express"
-import { authorizeCompletedProfile, authorizeVerifiedUser, identifyUser } from "../middlewares/authMiddleware.js";
-import { GetAddresses,AddAddress,DeleteAddress,UpdateAddress,MakeAddressDefault } from "../controllers/addressController.js";
+import { Router } from "express";
+import {
+    authorizeCompletedProfile,
+    authorizeVerifiedUser,
+    identifyUser,
+} from "../middlewares/authMiddleware.js";
+import {
+    validateCreateAddress,
+    validateUpdateAddress,
+    validateAddressIdParam,
+} from "../validators/addressValidator.js";
+import {
+    GetAddresses,
+    AddAddress,
+    DeleteAddress,
+    UpdateAddress,
+    MakeAddressDefault,
+} from "../controllers/addressController.js";
 
-const addressRouter = Router()
+const addressRouter = Router();
 
-addressRouter.get("/", identifyUser,authorizeVerifiedUser,authorizeCompletedProfile,GetAddresses)
+addressRouter.use(identifyUser, authorizeVerifiedUser, authorizeCompletedProfile);
 
-addressRouter.post("/", identifyUser,authorizeVerifiedUser,authorizeCompletedProfile,AddAddress)
+addressRouter.get("/", GetAddresses);
 
-addressRouter.patch("/:addressId", identifyUser,authorizeVerifiedUser,authorizeCompletedProfile,UpdateAddress)
+addressRouter.post("/", validateCreateAddress, AddAddress);
 
-addressRouter.delete("/:addressId", identifyUser,authorizeVerifiedUser,authorizeCompletedProfile,DeleteAddress)
+addressRouter.patch("/:addressId", validateUpdateAddress, UpdateAddress);
 
-addressRouter.post("/set-default/:addressId", identifyUser,authorizeVerifiedUser,authorizeCompletedProfile,MakeAddressDefault)
+addressRouter.delete("/:addressId", validateAddressIdParam, DeleteAddress);
 
-export default addressRouter
+addressRouter.post("/set-default/:addressId", validateAddressIdParam, MakeAddressDefault);
+
+export default addressRouter;
