@@ -96,6 +96,45 @@ export const authorizeVerifiedUser = async (req, res, next) => {
     }
 };
 
+export const authorizeRoles = (...allowedRoles) => {
+    return async (req, res, next) => {
+        try {
+            const user =
+                req.authUser ||
+                (await UserModel.findById(req.user.sub).select("role isActive"));
+
+            if (!user) {
+                return res.status(404).json({
+                    success: false,
+                    message: "User not found",
+                });
+            }
+
+            if (!user.isActive) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Your account has been suspended or blocked.",
+                });
+            }
+
+            if (!allowedRoles.includes(user.role)) {
+                return res.status(403).json({
+                    success: false,
+                    code: "FORBIDDEN_ROLE",
+                    message: "You do not have permission to access this resource.",
+                });
+            }
+
+            req.authUser = user;
+            next();
+        } catch (error) {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+            });
+        }
+    };
+};
 
 export const authorizeCompletedProfile = async (req, res, next) => {
     try {
