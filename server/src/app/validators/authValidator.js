@@ -1,24 +1,10 @@
-import { body, validationResult } from 'express-validator';
-
-function validate(req, res, next) {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({
-            success: false,
-            message: 'Validation failed',
-            errors: errors.array().map((error) => ({
-                field: error.param,
-                message: error.msg,
-            })),
-        });
-    }
-    next();
-}
+import { body } from 'express-validator';
+import { validateRequest } from '../middlewares/validateMiddleware.js';
 
 export const validateLogin = [
     body('email').notEmpty().withMessage('Email is required').bail().isEmail().withMessage('Invalid email format'),
     body('password').notEmpty().withMessage('Password is required').bail().isLength({ min: 8, max: 64 }).withMessage('Password must be between 8 and 64 characters long'),
-    validate
+    validateRequest
 ];
 
 export const validateRegister = [
@@ -52,7 +38,7 @@ export const validateRegister = [
     body('role')
         .optional()
         .isIn(['customer', 'provider']).withMessage('Invalid role'),
-    validate
+    validateRequest
 
 ]
 
