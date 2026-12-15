@@ -11,7 +11,7 @@ const authAPI = {
   sendPhoneOtp: (phone) =>
     axiosInstance.post("/verification/phone/send-otp", phone ? { phone } : {}),
   verifyPhoneOtp: (otp) => axiosInstance.post("/verification/phone/verify-otp", { otp }),
-  createCustomerProfile: (data) => axiosInstance.post("/users/customer-profile", data),
+  createCustomerProfile: (data) => axiosInstance.post("/customers/profile", data),
   getAddresses: () => axiosInstance.get("/addresses"),
   addAddress: (data) => axiosInstance.post("/addresses", data),
   updateAddress: (addressId, data) => axiosInstance.patch(`/addresses/${addressId}`, data),
