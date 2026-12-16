@@ -7,6 +7,7 @@ import { ApiError } from "../utils/ApiError.js";
 import {
     generateAccessToken,
     generateRefreshToken,
+    generateVerificationToken,
     hashToken,
     verifyRefreshToken,
 } from "../utils/tokenUtils.js";
@@ -51,6 +52,7 @@ export const registerUser = async ({ name, email, password, role, phone }) => {
             id: user._id,
             name: user.name,
             email: user.email,
+            verificationToken: generateVerificationToken(user._id),
         };
     } catch (error) {
         if (error.code === 11000) {
@@ -91,6 +93,7 @@ export const authenticateUser = async ({ email, password, device }) => {
         err.extra = {
             isEmailVerified: existingUser.isEmailVerified,
             isPhoneVerified: existingUser.isPhoneVerified,
+            verificationToken: generateVerificationToken(existingUser._id),
         };
         throw err;
     }
@@ -106,6 +109,8 @@ export const authenticateUser = async ({ email, password, device }) => {
         device: device || "Unknown",
         expiresAt: new Date(Date.now() + SEVEN_DAYS_MS),
     });
+
+
 
     return {
         accessToken,
@@ -133,6 +138,7 @@ export const getCurrentUser = async (userId) => {
     if (!user.isActive) {
         throw new ApiError(403, "Your account has been suspended or blocked.");
     }
+
 
     return {
         id: user._id,
