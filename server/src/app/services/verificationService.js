@@ -41,9 +41,9 @@ export const sendVerificationOtp = async (userId, channel, rawPhone = null) => {
         if (!phoneInput) {
             throw new ApiError(400, "Phone number is required");
         }
-        if(!config.NODE_ENV==="development"){
-            target = normalizePhoneNumber(phoneInput);
-        }
+
+        target = normalizePhoneNumber(phoneInput);
+        
         if (!target) {
             throw new ApiError(400, "Please provide a valid phone number");
         }
@@ -84,7 +84,7 @@ export const sendVerificationOtp = async (userId, channel, rawPhone = null) => {
         });
     } else {
         await sendSms({
-            to: target,
+            to: config.NODE_ENV==="development" ? user.email : target,
             body: otp,
         });
     }
