@@ -61,6 +61,19 @@ export const verifyRefreshToken = (token) => {
     }
 }
 
+export const generateVerificationToken = (userId) => {
+    return jwt.sign(
+        {
+            sub: userId.toString(),
+            scope: "verification",
+        },
+        config.ACCESS_TOKEN_SECRET,
+        {
+            expiresIn: "15m",
+        }
+    );
+};
+
 export const hashToken = (token) => {
     return crypto
         .createHash("sha256")
