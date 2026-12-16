@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { identifyUser } from "../middlewares/authMiddleware.js";
+import { identifyForVerification } from "../middlewares/authMiddleware.js";
 import {
     sendEmailOtp,
     verifyEmailOtp,
@@ -9,13 +9,12 @@ import {
 
 const verificationRouter = Router();
 
+verificationRouter.post("/email/send-otp", identifyForVerification, sendEmailOtp);
 
-verificationRouter.post("/email/send-otp", identifyUser, sendEmailOtp)
+verificationRouter.post("/email/verify-otp", identifyForVerification, verifyEmailOtp);
 
-verificationRouter.post("/email/verify-otp", identifyUser, verifyEmailOtp)
+verificationRouter.post("/phone/send-otp", identifyForVerification, sendPhoneOtp);
 
-verificationRouter.post("/phone/send-otp", identifyUser, sendPhoneOtp)
+verificationRouter.post("/phone/verify-otp", identifyForVerification, verifyPhoneOtp);
 
-verificationRouter.post("/phone/verify-otp", identifyUser, verifyPhoneOtp)
-
-export default verificationRouter
+export default verificationRouter;
