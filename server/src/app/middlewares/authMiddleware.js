@@ -22,7 +22,7 @@ export const identifyUser = async (req, res, next) => {
 
         devLog("Result: ", result)
 
-        if (!result.success) {
+        if (!result.success || result.decoded.scope === "verification" || !result.decoded.sid) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid access token"
@@ -55,6 +55,43 @@ export const identifyUser = async (req, res, next) => {
         });
     }
 }
+
+/**
+ * Allows either a full session accessToken (existing customer flow)
+ * or a short-lived verification-scoped token (issued on register / VERIFICATION_REQUIRED login).
+ */
+export const identifyForVerification = async (req, res, next) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized: Token missing",
+            });
+        }
+
+        const result = verifyAccessToken(token);
+        if (!result.success) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired token",
+            });
+        }
+
+        if (result.decoded.scope === "verification") {
+            req.user = result.decoded;
+            return next();
+        }
+
+        return identifyUser(req, res, next);
+    } catch (error) {
+        return res.status(401).json({
+            success: false,
+            message: "Authentication failed",
+        });
+    }
+};
 
 export const authorizeVerifiedUser = async (req, res, next) => {
     try {
