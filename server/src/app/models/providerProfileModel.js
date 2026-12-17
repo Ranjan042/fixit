@@ -34,6 +34,16 @@ const providerProfileSchema = new mongoose.Schema(
             type: Boolean,
             default: true,
         },
+
+        onboardingStatus: {
+            type: String,
+            enum: [
+                "PROFILE_COMPLETED",
+                "BUSINESS_PROFILE_COMPLETED",
+                "DOCUMENTS_SUBMITTED",
+            ],
+            default: "PROFILE_COMPLETED",
+        },
     },
     { timestamps: true }
 );
